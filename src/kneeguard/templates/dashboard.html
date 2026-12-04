@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KneeGuard | Physiotherapist Clinical Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-mark" aria-hidden="true">KG</div>
+      <div>
+        <p class="eyebrow">EDGE REHABILITATION MONITOR &middot; PRIVACY BY DESIGN</p>
+        <h1>KneeGuard Clinical Portal</h1>
+      </div>
+    </div>
+
+    <nav class="topbar-actions" aria-label="Clinician actions">
+      <span id="monitor-pill" class="status-pill status-idle" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="monitor-pill-text">CHECKING MONITOR...</span>
+      </span>
+
+      <button type="button" id="toggle-sync-btn" class="btn btn-ghost" aria-pressed="true">
+        Auto-Sync: ON (500 ms)
+      </button>
+
+      <button type="button" id="copy-doctor-link-btn" class="btn btn-secondary">
+        Copy Remote Doctor Link
+      </button>
+
+      <button type="button" id="open-instructions-btn" class="btn btn-secondary">
+        Exercise Instructions
+      </button>
+
+      <button type="button" id="open-prescription-btn" class="btn btn-secondary">
+        Adjust Prescription
+      </button>
+
+      <a id="header-pdf-link" href="/api/report/pdf" class="btn btn-primary">
+        Download 1-Page PDF Report
+      </a>
+    </nav>
+  </header>
+
+  <main class="dashboard-shell">
+    <!-- Patient & Prescribed Protocol Banner -->
+    <section class="patient-strip card" aria-labelledby="patient-summary-heading">
+      <h2 id="patient-summary-heading" class="visually-hidden">Patient and Prescribed Protocol Summary</h2>
+      <div class="patient-meta">
+        <div>
+          <span class="meta-label">Patient</span>
+          <strong id="pt-name">{{ patient_cfg.get('patient_name', 'Demo Patient') }}</strong>
+          <code id="pt-id">{{ patient_cfg.get('patient_id', 'KNEEGUARD_DEMO_01') }}</code>
+        </div>
+        <div>
+          <span class="meta-label">Operated Limb</span>
+          <strong id="pt-leg">{{ patient_cfg.get('operated_leg', 'right')|capitalize }} Knee</strong>
+        </div>
+        <div>
+          <span class="meta-label">Body Weight</span>
+          <strong id="pt-weight">{{ patient_cfg.get('body_weight_kg', 72.0) }} kg</strong>
+        </div>
+        <div>
+          <span class="meta-label">Target ROM Window</span>
+          <strong id="pt-rom" class="accent-cyan">
+            {{ patient_cfg.get('target_min_rom_deg', 50.0) }}&deg; &ndash; {{ patient_cfg.get('target_max_rom_deg', 60.0) }}&deg;
+          </strong>
+        </div>
+        <div>
+          <span class="meta-label">Weight-Bearing Limit</span>
+          <strong id="pt-load-limit" class="accent-amber">
+            &le; {{ patient_cfg.get('max_weight_bearing_percent', 40.0) }}% BW
+          </strong>
+        </div>
+        <div>
+          <span class="meta-label">Prescribed Set</span>
+          <strong id="pt-reps">{{ patient_cfg.get('prescribed_reps', 10) }} Reps</strong>
+          <span class="sub-inline">(Rest &le; <span id="pt-rest">{{ patient_cfg.get('rest_threshold_deg', 30.0) }}</span>&deg;)</span>
+        </div>
+      </div>
+      <p class="privacy-badge">
+        <span aria-hidden="true">&#x1F6E1;</span>
+        SQLite WAL Read-Only Stream &middot; No camera frames saved or transmitted
+      </p>
+    </section>
+
+    <!-- Top Grid: Live View (Left) + Six Clinical KPI Domains for Selected Session (Right) -->
+    <div class="top-grid">
+      <section class="card live-panel" aria-labelledby="live-view-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">REAL-TIME EDGE TELEMETRY</p>
+            <h2 id="live-view-heading">Live Patient Exercise View</h2>
+          </div>
+          <span id="live-fsm-badge" class="fsm-badge fsm-idle">IDLE</span>
+        </div>
+
+        <div class="live-visual-row">
+          <!-- Angle vs Target Arc SVG Gauge -->
+          <div class="arc-gauge-box">
+            <svg
+              id="live-angle-svg"
+              viewBox="0 0 240 145"
+              role="img"
+              aria-label="Live knee flexion angle versus prescribed target range arc"
+            >
+              <!-- Background 0-150 deg semicircle -->
+              <path id="arc-bg" d="M 25 125 A 95 95 0 0 1 215 125" fill="none" stroke="#1e293b" stroke-width="16" stroke-linecap="round"></path>
+              <!-- Target ROM Safe Zone Band -->
+              <path id="arc-target-band" d="" fill="none" stroke="#16a34a" stroke-opacity="0.45" stroke-width="18"></path>
+              <!-- Active IMU Angle Arc -->
+              <path id="arc-active" d="" fill="none" stroke="#38bdf8" stroke-width="12" stroke-linecap="round"></path>
+              <!-- Digital readout -->
+              <text x="120" y="96" text-anchor="middle" class="gauge-value" id="live-imu-angle">0.0&deg;</text>
+              <text x="120" y="116" text-anchor="middle" class="gauge-sub" id="live-vision-angle">Vision: --</text>
+              <text x="22" y="141" text-anchor="start" class="gauge-tick">0&deg;</text>
+              <text x="218" y="141" text-anchor="end" class="gauge-tick">150&deg;</text>
+            </svg>
+            <div class="fusion-strip" role="status" aria-live="polite">
+              <span class="fusion-label">Sensor Fusion Check</span>
+              <span id="fusion-check-badge" class="badge badge-neutral">Standby &middot; Dual Stream</span>
+            </div>
+          </div>
+
+          <!-- Large Rep Counter & Foot Load Bar -->
+          <div class="live-metrics-col">
+            <div class="rep-hero">
+              <span class="meta-label">Completed Valid Repetitions</span>
+              <div class="rep-counter-big" id="live-rep-counter">0 / 10</div>
+            </div>
+
+            <div class="load-meter-block">
+              <div class="load-meter-labels">
+                <span>Operated Foot Load</span>
+                <strong id="live-load-value">0.0% BW</strong>
+              </div>
+              <div class="load-track" id="live-load-track" style="--load-pct: 0%; --limit-pct: 40%; --load-hue: 145;">
+                <div class="load-fill"></div>
+                <div class="load-limit-marker" aria-hidden="true"></div>
+              </div>
+              <div class="load-meter-foot">
+                <span>0%</span>
+                <span id="live-limit-caption">Safe Limit: 40% BW</span>
+                <span>100%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="coaching-banner" id="live-coaching-cue">
+          Waiting for live telemetry stream (`python3 scripts/run_live.py`)...
+        </p>
+      </section>
+
+      <!-- Selected Session Summary & Therapist Deliverables -->
+      <section class="card session-kpi-panel" aria-labelledby="selected-session-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">SELECTED SESSION CLINICAL SUMMARY</p>
+            <h2 id="selected-session-heading">Session #<span id="sel-session-id">--</span> Overview</h2>
+          </div>
+          <div class="report-btn-group">
+            <a id="sel-pdf-preview-link" href="/api/report/pdf?inline=1" target="_blank" rel="noopener" class="btn btn-ghost">
+              Preview PDF
+            </a>
+            <a id="sel-csv-link" href="#" class="btn btn-secondary">
+              Export CSV
+            </a>
+            <a id="sel-pdf-download-link" href="/api/report/pdf" class="btn btn-primary">
+              Session PDF Report
+            </a>
+          </div>
+        </div>
+
+        <p class="session-time-meta" id="sel-session-meta">Loading session clinical telemetry...</p>
+
+        <div class="kpi-grid">
+          <article class="kpi-tile">
+            <h3>1. Range of Motion</h3>
+            <p class="kpi-primary" id="kpi-rom-mean">--</p>
+            <p class="kpi-secondary" id="kpi-rom-range">Peak: -- | Min: --</p>
+          </article>
+
+          <article class="kpi-tile">
+            <h3>2. Weight-Bearing</h3>
+            <p class="kpi-primary" id="kpi-load-peak">--</p>
+            <p class="kpi-secondary" id="kpi-load-sub">Mean: --</p>
+          </article>
+
+          <article class="kpi-tile">
+            <h3>3. Movement Quality</h3>
+            <p class="kpi-primary" id="kpi-pace-mean">--</p>
+            <p class="kpi-secondary" id="kpi-quality-rate">Pass Rate: --</p>
+          </article>
+
+          <article class="kpi-tile">
+            <h3>4. Set Fatigue</h3>
+            <p class="kpi-primary" id="kpi-fatigue-rom">--</p>
+            <p class="kpi-secondary" id="kpi-fatigue-desc">--</p>
+          </article>
+
+          <article class="kpi-tile">
+            <h3>5. Adherence</h3>
+            <p class="kpi-primary" id="kpi-adherence">--</p>
+            <p class="kpi-secondary" id="kpi-streak">Active Streak: --</p>
+          </article>
+
+          <article class="kpi-tile">
+            <h3>6. Safety Flags</h3>
+            <p class="kpi-primary" id="kpi-flags-total">--</p>
+            <p class="kpi-secondary" id="kpi-flags-breakdown">Overload: 0 | Shallow: 0</p>
+          </article>
+        </div>
+      </section>
+    </div>
+
+    <!-- Patient Setup & Clinical Rules Row: Anatomical Sensor Placement Guide + Exercise Instructions -->
+    <div class="guidance-grid">
+      <section class="card sensor-guide-card" aria-labelledby="sensor-guide-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">WEARABLE HARDWARE MOUNTING</p>
+            <h2 id="sensor-guide-heading">Anatomical Sensor Placement Guide</h2>
+          </div>
+          <span id="sensor-guide-status" class="status-pill status-idle">Sensors: Standby</span>
+        </div>
+
+        <figure class="sensor-figure">
+          <svg
+            viewBox="0 0 460 215"
+            class="sensor-svg"
+            role="img"
+            aria-label="Seated anatomical diagram showing placement of Thigh IMU at mid-lateral thigh, Shank IMU at medial tibia surface, and Foot FSR 406 under heel"
+          >
+            <!-- Floor & Chair Bench -->
+            <line x1="20" y1="192" x2="230" y2="192" stroke="#33486e" stroke-width="2" stroke-dasharray="5,4"></line>
+            <path d="M 48 68 L 48 130 L 122 130 L 122 190 M 56 130 L 56 190" fill="none" stroke="#475569" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+
+            <!-- Seated Patient Silhouette (Head, Torso, Hip, Thigh, Knee, Shank, Foot) -->
+            <circle cx="76" cy="42" r="16" fill="#17223b" stroke="#94a3b8" stroke-width="3"></circle>
+            <line x1="76" y1="58" x2="72" y2="122" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"></line>
+            <!-- Thigh -->
+            <line x1="72" y1="122" x2="152" y2="122" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round"></line>
+            <!-- Knee Joint -->
+            <circle cx="152" cy="122" r="6" fill="#0ea5e9"></circle>
+            <!-- Shank -->
+            <line x1="152" y1="122" x2="156" y2="184" stroke="#cbd5e1" stroke-width="7" stroke-linecap="round"></line>
+            <!-- Foot -->
+            <line x1="156" y1="184" x2="192" y2="184" stroke="#cbd5e1" stroke-width="6" stroke-linecap="round"></line>
+
+            <!-- 1. Thigh IMU (0x28) Callout -->
+            <circle cx="114" cy="122" r="9" fill="#0284c7" stroke="#ffffff" stroke-width="2"></circle>
+            <line x1="123" y1="117" x2="238" y2="56" stroke="#38bdf8" stroke-width="1.6"></line>
+            <rect x="238" y="34" width="208" height="44" rx="7" fill="#0b1324" stroke="#0284c7" stroke-width="1.2"></rect>
+            <text x="248" y="53" fill="#38bdf8" font-size="12" font-weight="700">1. Thigh IMU (0x28 · BNO055)</text>
+            <text x="248" y="69" fill="#cbd5e1" font-size="10.5">Mid-lateral thigh elastic strap</text>
+
+            <!-- 2. Shank IMU (0x29 / 0x4B) Callout -->
+            <circle cx="154" cy="154" r="9" fill="#16a34a" stroke="#ffffff" stroke-width="2"></circle>
+            <line x1="163" y1="152" x2="238" y2="118" stroke="#22c55e" stroke-width="1.6"></line>
+            <rect x="238" y="96" width="208" height="44" rx="7" fill="#0b1324" stroke="#16a34a" stroke-width="1.2"></rect>
+            <text x="248" y="115" fill="#4ade80" font-size="12" font-weight="700">2. Shank IMU (0x29 / 0x4B)</text>
+            <text x="248" y="131" fill="#cbd5e1" font-size="10.5">Anterior-medial tibia surface</text>
+
+            <!-- 3. Foot FSR 406 Callout -->
+            <circle cx="168" cy="184" r="9" fill="#f59e0b" stroke="#ffffff" stroke-width="2"></circle>
+            <line x1="177" y1="184" x2="238" y2="180" stroke="#f59e0b" stroke-width="1.6"></line>
+            <rect x="238" y="158" width="208" height="44" rx="7" fill="#0b1324" stroke="#f59e0b" stroke-width="1.2"></rect>
+            <text x="248" y="177" fill="#fbbf24" font-size="12" font-weight="700">3. Foot Force (FSR 406 · D4)</text>
+            <text x="248" y="193" fill="#cbd5e1" font-size="10.5">Insole heel / plantar contact zone</text>
+          </svg>
+          <figcaption class="chart-caption">
+            Strap both IMUs snugly, press <code>V</code> to sync with camera (or <code>C</code> straight) &amp; <code>T</code> to tare foot, place leg in <code>20&deg;&ndash;30&deg;</code>, then click <strong>START EXERCISE</strong> (or press <code>Space</code>).
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="card instructions-card" aria-labelledby="exercise-rules-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">PATIENT EXERCISE PROTOCOL &middot; SEATED HEEL SLIDES</p>
+            <h2 id="exercise-rules-heading">Exercise Instructions &amp; Rep Conditions</h2>
+          </div>
+          <button type="button" id="open-instructions-card-btn" class="btn btn-ghost btn-xs">
+            Full Guide &amp; Hotkeys
+          </button>
+        </div>
+
+        <div class="rules-columns">
+          <div class="rules-box rules-pass">
+            <h3>Conditions to Count 1 Valid Rep (PASS)</h3>
+            <ol class="rules-list">
+              <li>
+                <strong>Calibrate &amp; Start:</strong> Press <code>V</code>, set leg in resting zone
+                (&le; <span class="js-rest-deg">{{ patient_cfg.get('rest_threshold_deg', 30.0) }}</span>&deg;, ideal 20&deg;&ndash;30&deg;), then click <strong>START EXERCISE</strong> (<code>Space</code>).
+              </li>
+              <li>
+                <strong>Target Flexion:</strong> Slide heel backward smoothly to reach
+                <strong><span class="js-min-rom">{{ patient_cfg.get('target_min_rom_deg', 50.0) }}</span>&deg; &ndash; <span class="js-max-rom">{{ patient_cfg.get('target_max_rom_deg', 60.0) }}</span>&deg;</strong>.
+              </li>
+              <li>
+                <strong>Weight Limit:</strong> Keep operated foot force light &mdash; strictly under
+                <strong><span class="js-max-load">{{ patient_cfg.get('max_weight_bearing_percent', 40.0) }}</span>% Body Weight</strong>.
+              </li>
+              <li>
+                <strong>Controlled Pace:</strong> Smooth muscular control (&ge; <span class="js-min-dur">{{ patient_cfg.get('min_rep_duration_sec', 1.2) }}</span>s duration).
+              </li>
+              <li>
+                <strong>Full Extension:</strong> Slide foot forward back to &le; <span class="js-rest-deg">{{ patient_cfg.get('rest_threshold_deg', 30.0) }}</span>&deg; to log the rep.
+              </li>
+            </ol>
+          </div>
+
+          <div class="rules-box rules-fail">
+            <h3>Conditions That Flag a Rep (FAIL)</h3>
+            <ul class="rules-list">
+              <li>
+                <span class="badge badge-fail">SHALLOW_REP</span>
+                Peak knee bend stayed below <span class="js-min-rom">{{ patient_cfg.get('target_min_rom_deg', 50.0) }}</span>&deg;.
+              </li>
+              <li>
+                <span class="badge badge-fail">OVERLOAD</span>
+                Foot load exceeded <span class="js-max-load">{{ patient_cfg.get('max_weight_bearing_percent', 40.0) }}</span>% BW surgical safety limit.
+              </li>
+              <li>
+                <span class="badge badge-warn">TOO_FAST</span>
+                Rushed or jerky movement finished in under <span class="js-min-dur">{{ patient_cfg.get('min_rep_duration_sec', 1.2) }}</span>s.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Middle Grid: Two Interactive SVG Clinical Charts -->
+    <div class="charts-grid">
+      <section class="card chart-card" aria-labelledby="progression-chart-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">LONGITUDINAL RECOVERY TREND</p>
+            <h2 id="progression-chart-heading">ROM &amp; Adherence Across Sessions</h2>
+          </div>
+          <span class="legend-inline">
+            <span class="legend-swatch swatch-cyan" aria-hidden="true"></span> Mean ROM
+            <span class="legend-swatch swatch-green" aria-hidden="true"></span> Peak ROM
+            <span class="legend-swatch swatch-bar" aria-hidden="true"></span> Adherence %
+          </span>
+        </div>
+        <figure class="chart-figure">
+          <svg
+            id="progression-svg"
+            viewBox="0 0 620 230"
+            role="img"
+            aria-label="Line and bar chart showing knee range of motion and adherence across sessions"
+          ></svg>
+          <figcaption class="chart-caption">Click any session marker or row below to inspect its repetition profile and generate its PDF report.</figcaption>
+        </figure>
+      </section>
+
+      <section class="card chart-card" aria-labelledby="fatigue-chart-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">INTRA-SESSION FATIGUE &amp; FORCE PROFILE</p>
+            <h2 id="fatigue-chart-heading">Per-Repetition ROM &amp; Foot Load Curve</h2>
+          </div>
+          <span class="legend-inline">
+            <span class="legend-swatch swatch-band" aria-hidden="true"></span> Safe ROM Zone
+            <span class="legend-swatch swatch-cyan" aria-hidden="true"></span> Peak ROM
+            <span class="legend-swatch swatch-red" aria-hidden="true"></span> Load Limit
+          </span>
+        </div>
+        <figure class="chart-figure">
+          <svg
+            id="rep-curve-svg"
+            viewBox="0 0 620 230"
+            role="img"
+            aria-label="Chart of peak knee angle and foot weight-bearing percentage for each repetition in the selected session"
+          ></svg>
+          <figcaption class="chart-caption" id="fatigue-caption">Evaluates ROM consistency and partial weight-bearing discipline from first to last rep.</figcaption>
+        </figure>
+      </section>
+    </div>
+
+    <!-- Bottom Grid: Session History Selector + Per-Repetition Log + Clinical Alerts -->
+    <div class="tables-grid">
+      <!-- Historical Sessions Table -->
+      <section class="card" aria-labelledby="sessions-table-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">HISTORICAL ARCHIVE</p>
+            <h2 id="sessions-table-heading">Recorded Sessions</h2>
+          </div>
+          <div class="report-btn-group">
+            <label class="checkbox-inline" for="show-empty-toggle">
+              <input type="checkbox" id="show-empty-toggle">
+              Show 0-rep startups
+            </label>
+            <a href="/api/report/all-sessions/pdf?inline=1" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">
+              Print / Preview All
+            </a>
+            <a href="/api/report/all-sessions/pdf" class="btn btn-primary btn-xs">
+              All Sessions PDF
+            </a>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="sessions-table-heading" class="table-wrapper">
+          <table class="data-table sessions-table">
+            <thead>
+              <tr>
+                <th scope="col">Session</th>
+                <th scope="col">Date &amp; Time</th>
+                <th scope="col">Valid / Total</th>
+                <th scope="col">Mean / Max ROM</th>
+                <th scope="col">Max Load</th>
+                <th scope="col">PDF</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-tbody">
+              <tr>
+                <th scope="row">--</th>
+                <td colspan="5">Loading sessions...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Selected Session Repetitions Breakdown -->
+      <section class="card" aria-labelledby="reps-table-heading">
+        <div class="card-header">
+          <div>
+            <p class="eyebrow">REPETITION TELEMETRY</p>
+            <h2 id="reps-table-heading">Session Repetitions Breakdown</h2>
+          </div>
+          <span class="sub-inline" id="reps-count-badge">0 reps</span>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="reps-table-heading" class="table-wrapper">
+          <table class="data-table reps-table">
+            <thead>
+              <tr>
+                <th scope="col">Rep</th>
+                <th scope="col">Status</th>
+                <th scope="col">Peak ROM</th>
+                <th scope="col">Duration</th>
+                <th scope="col">Foot Load</th>
+                <th scope="col">Clinical Flags</th>
+              </tr>
+            </thead>
+            <tbody id="reps-tbody">
+              <tr>
+                <th scope="row">--</th>
+                <td colspan="5">Select a session to inspect repetitions.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- Clinical Alerts & Physiotherapist Acknowledgement Log -->
+    <section class="card alerts-section" aria-labelledby="alerts-heading">
+      <div class="card-header">
+        <div>
+          <p class="eyebrow">CLINICAL SAFETY AUDIT</p>
+          <h2 id="alerts-heading">Flagged Repetitions &amp; Overload Alerts</h2>
+        </div>
+        <span id="unack-badge" class="status-pill status-ok">0 Unacknowledged</span>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="alerts-heading" class="table-wrapper">
+        <table class="data-table alerts-table">
+          <thead>
+            <tr>
+              <th scope="col">Event</th>
+              <th scope="col">Time</th>
+              <th scope="col">Severity</th>
+              <th scope="col">Metrics</th>
+              <th scope="col">Reason</th>
+              <th scope="col">Review Action</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-tbody">
+            <tr>
+              <th scope="row">--</th>
+              <td colspan="5">No flagged repetitions recorded.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>
+      <strong>Clinical Teaching Prototype Notice:</strong> KneeGuard is an educational edge-computing rehabilitation prototype,
+      not a certified medical device. All clinical limits must be configured by a qualified orthopedic surgeon or physiotherapist.
+    </p>
+  </footer>
+
+  <!-- Native Modal Dialog for Updating Prescribed Thresholds -->
+  <dialog id="prescription-dialog" closedby="any" aria-labelledby="dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="dialog-title">Update Physiotherapist Prescription</h2>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost" aria-label="Close prescription dialog">Close</button>
+        </form>
+      </div>
+      <p class="muted-copy">
+        Saves updated movement and partial weight-bearing targets directly to <code>config/patient_default.yaml</code>.
+      </p>
+      <form id="prescription-form" class="prescription-form">
+        <div class="form-row">
+          <label for="inp-patient-name">Patient Display Name</label>
+          <input type="text" id="inp-patient-name" name="patient_name" autocomplete="name" required>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="inp-min-rom">Target Min ROM (&deg;)</label>
+            <input type="number" id="inp-min-rom" name="target_min_rom_deg" step="1" min="10" max="140" required>
+          </div>
+          <div class="form-row">
+            <label for="inp-max-rom">Target Safe Max ROM (&deg;)</label>
+            <input type="number" id="inp-max-rom" name="target_max_rom_deg" step="1" min="15" max="150" required>
+          </div>
+          <div class="form-row">
+            <label for="inp-max-load">Max Weight-Bearing (% BW)</label>
+            <input type="number" id="inp-max-load" name="max_weight_bearing_percent" step="1" min="5" max="100" required>
+          </div>
+          <div class="form-row">
+            <label for="inp-reps">Prescribed Repetitions</label>
+            <input type="number" id="inp-reps" name="prescribed_reps" step="1" min="1" max="100" required>
+          </div>
+          <div class="form-row">
+            <label for="inp-rest-deg">Relaxed Resting Zone (&le; &deg;)</label>
+            <input type="number" id="inp-rest-deg" name="rest_threshold_deg" step="1" min="5" max="135" required>
+          </div>
+        </div>
+        <p id="prescription-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-prescription-btn" class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Prescription</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog for Complete Exercise Instructions & Live Hotkeys -->
+  <dialog id="instructions-dialog" class="dialog-wide" closedby="any" aria-labelledby="instructions-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">PATIENT &amp; CLINICIAN GUIDE</p>
+          <h2 id="instructions-dialog-title">Exercise Instructions, Sensor Setup &amp; Controls</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost" aria-label="Close instructions dialog">Close</button>
+        </form>
+      </div>
+
+      <p class="muted-copy">
+        <strong>Prescribed Exercise:</strong> Seated Knee Flexion &amp; Extension (Heel Slides). Sit upright on a stable chair,
+        slide your heel smoothly backward along the floor into the target flexion zone, hold briefly, then return to resting straight posture.
+      </p>
+
+      <div class="rules-columns">
+        <div class="rules-box rules-pass">
+          <h3>Pass Criteria (Valid Repetition)</h3>
+          <ol class="rules-list">
+            <li>Start relaxed in resting zone (&le; <span class="js-rest-deg">{{ patient_cfg.get('rest_threshold_deg', 30.0) }}</span>&deg;).</li>
+            <li>Reach target flexion window (<span class="js-min-rom">{{ patient_cfg.get('target_min_rom_deg', 50.0) }}</span>&deg; &ndash; <span class="js-max-rom">{{ patient_cfg.get('target_max_rom_deg', 60.0) }}</span>&deg;).</li>
+            <li>Keep foot weight-bearing below <span class="js-max-load">{{ patient_cfg.get('max_weight_bearing_percent', 40.0) }}</span>% BW.</li>
+            <li>Maintain smooth pace (&ge; <span class="js-min-dur">{{ patient_cfg.get('min_rep_duration_sec', 1.2) }}</span>s duration).</li>
+            <li>Extend smoothly back to &le; <span class="js-rest-deg">{{ patient_cfg.get('rest_threshold_deg', 30.0) }}</span>&deg; to complete rep.</li>
+          </ol>
+        </div>
+
+        <div class="rules-box rules-fail">
+          <h3>Flagged Criteria (Invalid Repetition)</h3>
+          <ul class="rules-list">
+            <li><span class="badge badge-fail">SHALLOW_REP</span> Peak angle &lt; <span class="js-min-rom">{{ patient_cfg.get('target_min_rom_deg', 50.0) }}</span>&deg;.</li>
+            <li><span class="badge badge-fail">OVERLOAD</span> Foot force &gt; <span class="js-max-load">{{ patient_cfg.get('max_weight_bearing_percent', 40.0) }}</span>% BW limit.</li>
+            <li><span class="badge badge-warn">TOO_FAST</span> Completed in &lt; <span class="js-min-dur">{{ patient_cfg.get('min_rep_duration_sec', 1.2) }}</span>s without control.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sub-heading">Live Camera Window Controls (<code>run_live.py</code>)</h3>
+      <dl class="hotkey-grid">
+        <div><dt><code>Click START</code> / <code>Space</code></dt><dd>Unlock &amp; start rep counting once leg is in &le; 30&deg; resting zone</dd></div>
+        <div><dt><code>P</code></dt><dd>Pause rep counting anytime to re-adjust or re-sync sensors</dd></div>
+        <div><dt><code>V</code></dt><dd>Auto-Sync IMU angle to match Camera Vision angle (e.g. 20&deg;&ndash;30&deg;)</dd></div>
+        <div><dt><code>C</code></dt><dd>Zero / Tare IMU at straight leg pose (0.0&deg;)</dd></div>
+        <div><dt><code>T</code></dt><dd>Tare Foot FSR 406 baseline load to 0.0%</dd></div>
+        <div><dt><code>I</code> / <code>G</code></dt><dd>Toggle Exercise Instructions / Sensor Placement Guide</dd></div>
+        <div><dt><code>Q</code> / <code>Esc</code></dt><dd>Finish session &amp; save SQLite / CSV / PDF report</dd></div>
+      </dl>
+
+      <div class="dialog-actions">
+        <form method="dialog">
+          <button type="submit" class="btn btn-primary">Got It</button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal Dialog for Worldwide Cloudflare Remote Doctor Link -->
+  <dialog id="remote-link-dialog" closedby="any" aria-labelledby="remote-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div>
+          <p class="eyebrow">CLOUDFLARE HTTPS TUNNEL &middot; CLINICIAN ACCESS</p>
+          <h2 id="remote-dialog-title">Share Remote Physiotherapist Link</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost" aria-label="Close remote link dialog">Close</button>
+        </form>
+      </div>
+
+      <p class="muted-copy" id="tunnel-status-summary">
+        Checking Cloudflare Quick Tunnel connection...
+      </p>
+
+      <div class="share-url-group">
+        <label for="remote-share-input">Worldwide HTTPS Link (Any Wi-Fi or 4G/5G Mobile Data)</label>
+        <div class="share-input-row">
+          <input type="url" id="remote-share-input" readonly value="Connecting...">
+          <button type="button" id="modal-copy-remote-btn" class="btn btn-primary">Copy Link</button>
+        </div>
+      </div>
+
+      <div class="share-url-group">
+        <label for="lan-share-input">Same-Wi-Fi Local Link (Phone &amp; Laptop on Same Router)</label>
+        <div class="share-input-row">
+          <input type="url" id="lan-share-input" readonly value="">
+          <button type="button" id="modal-copy-lan-btn" class="btn btn-secondary">Copy Wi-Fi</button>
+        </div>
+      </div>
+
+      <p id="copy-link-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+    </div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</body>
+</html>

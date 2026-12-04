@@ -1,0 +1,26 @@
+========================================================================
+             KNEEGUARD REHABILITATION SESSION REPORT
+========================================================================
+Session ID : #1
+Patient ID : KNEEGUARD_DEMO_01
+Start Time : 2026-12-04 02:28:18
+End Time   : 2026-12-04 02:28:20
+Total Reps : 7
+Valid Reps : 5 / 7 (71.4% Adherence)
+Mean ROM   : 103.6 deg | Max ROM: 113.0 deg
+Prescribed : rest <= 80 deg | target 100-110 deg | load <= 70% | reps 5
+Fatigue    : peak ROM 2nd half vs 1st half = +2.8 deg (needs >= 4 reps)
+------------------------------------------------------------------------
+Rep #   | Result | Peak ROM   | Duration   | Foot Load  | Clinical Flags
+------------------------------------------------------------------------
+   1    |  PASS  |   104.0°  |    0.10s  |    20.0%  | OK
+   2    |  PASS  |   106.0°  |    0.10s  |    25.0%  | OK
+   3    |  FAIL  |    96.0°  |    0.10s  |    22.0%  | SHALLOW_REP: Did not reach target angle
+   4    |  FAIL  |   113.0°  |    0.10s  |    30.0%  | OVER_CEILING: Peak 113.0 deg above safe ceiling 110 deg
+   5    |  PASS  |   103.0°  |    0.10s  |    28.0%  | OK
+   6    |  PASS  |   102.0°  |    0.10s  |    35.0%  | OK
+   7    |  PASS  |   101.0°  |    0.10s  |    30.0%  | OK
+========================================================================
+Database File: data/kneeguard.db (example made from synthetic reps)
+CSV File     : session_1.csv
+========================================================================

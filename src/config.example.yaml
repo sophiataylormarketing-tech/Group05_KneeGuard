@@ -1,0 +1,32 @@
+# Example configuration. Copy to config.yaml and edit. Contains no secrets.
+patient_id: KNEEGUARD_DEMO_01
+patient_name: Demo Patient
+operated_leg: right
+body_weight_kg: 72.0
+target_min_rom_deg: 100.0
+target_max_rom_deg: 110.0
+max_weight_bearing_percent: 70.0
+prescribed_reps: 5
+rest_threshold_deg: 80.0
+serial_port: /dev/ttyUSB0
+baud_rate: 115200
+stream_fps: 50
+dashboard_host: 0.0.0.0
+dashboard_port: 5000
+dashboard_api_key: ""          # empty: run_dashboard.py creates a key on first run. Never submit a real key.
+
+# --- Camera and pose model ---
+camera_index: auto            # auto = USB camera if connected, else laptop camera. Or a number (e.g. 2).
+pose_model: rtmpose           # rtmpose (use a SIDE camera view) or mediapipe
+rtm_mode: lightweight         # lightweight (fastest on CPU), balanced, performance
+pose_min_score: 0.3           # lowest keypoint confidence accepted for hip, knee, ankle
+pose_det_frequency: 7         # find the person every N-th frame (higher = faster)
+
+# --- Signal processing ---
+imu_filter_cutoff_hz: 3.5     # Butterworth low-pass cutoff for the IMU knee angle (sampled at stream_fps)
+imu_liveness_timeout_sec: 0.4 # IMU is OFFLINE when no packet arrives for this time
+fsr_filter_alpha: 0.25        # foot-load smoothing (0..1, higher = faster response)
+fsr_deadband_pct: 5.0         # foot load below this % shows as 0 (rejects sensor noise)
+
+# --- Rep counting ---
+min_rep_duration_sec: 1.2     # a rep faster than this is flagged TOO_FAST

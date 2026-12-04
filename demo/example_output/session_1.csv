@@ -1,0 +1,8 @@
+Rep_Number,Result,Peak_ROM_Deg,Start_Angle_Deg,ROM_Deg,Camera_Peak_Deg,IMU_Camera_Diff_Deg,Duration_Sec,Max_Foot_Load_Percent,Clinical_Flags,Timestamp
+1,PASS,104.0,76.0,28.0,100.0,4.0,0.1,20.0,OK,2026-12-04 02:28:18
+2,PASS,106.0,76.0,30.0,109.0,-3.0,0.1,25.0,OK,2026-12-04 02:28:19
+3,FAIL,96.0,76.0,20.0,94.0,2.0,0.1,22.0,SHALLOW_REP: Did not reach target angle,2026-12-04 02:28:19
+4,FAIL,113.0,76.0,37.0,108.0,5.0,0.1,30.0,OVER_CEILING: Peak 113.0 deg above safe ceiling 110 deg,2026-12-04 02:28:19
+5,PASS,103.0,76.0,27.0,100.0,3.0,0.1,28.0,OK,2026-12-04 02:28:19
+6,PASS,102.0,76.0,26.0,104.0,-2.0,0.1,35.0,OK,2026-12-04 02:28:19
+7,PASS,101.0,76.0,25.0,97.0,4.0,0.1,30.0,OK,2026-12-04 02:28:19

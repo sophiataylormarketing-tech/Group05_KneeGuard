@@ -1,0 +1,19 @@
+========================================================================
+             KNEEGUARD REHABILITATION SESSION REPORT
+========================================================================
+Session ID : #1
+Patient ID : KNEEGUARD_DEMO_01
+Start Time : 2026-12-04 04:09:46
+End Time   : 2026-12-04 04:10:18
+Total Reps : 0
+Valid Reps : 0 / 0 (0.0% Adherence)
+Mean ROM   : 0.0 deg | Max ROM: 0.0 deg
+Prescribed : rest <= 80 deg | target 100-110 deg | load <= 70% | reps 5
+Fatigue    : peak ROM 2nd half vs 1st half = n/a deg (needs >= 4 reps)
+------------------------------------------------------------------------
+Rep #   | Result | Peak ROM   | Duration   | Foot Load  | Clinical Flags
+------------------------------------------------------------------------
+========================================================================
+Database File: /home/bridge/Atiq Project/Group05_KneeGuard/data/kneeguard.db
+CSV File     : /home/bridge/Atiq Project/Group05_KneeGuard/data/sessions/session_1.csv
+========================================================================

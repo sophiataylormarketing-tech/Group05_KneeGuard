@@ -1,0 +1,38 @@
+$ python3 -m pytest -v tests/
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: .
+collecting ... collected 25 items
+
+tests/test_dashboard_and_pdf.py::test_pdf_report_single_page_generation PASSED [  4%]
+tests/test_dashboard_and_pdf.py::test_dashboard_routes_security_and_live_telemetry PASSED [  8%]
+tests/test_dashboard_and_pdf.py::test_cloudflare_tunnel PASSED           [ 12%]
+tests/test_dashboard_and_pdf.py::test_prescription_saved_and_used PASSED [ 16%]
+tests/test_gui_overlay.py::test_all_hud_panels_draw PASSED               [ 20%]
+tests/test_kinematics.py::test_butterworth_filter_removes_noise PASSED   [ 24%]
+tests/test_kinematics.py::test_relative_angle_and_neutral_calibration PASSED [ 28%]
+tests/test_kinematics.py::test_quaternion_edge_cases PASSED              [ 32%]
+tests/test_kinematics.py::test_camera_sync_keeps_zero_and_trims_imu PASSED [ 36%]
+tests/test_kinematics.py::test_knee_flexion_from_2d_and_3d_points PASSED [ 40%]
+tests/test_latest_frame.py::test_reader_gives_newest_frame_and_waits_for_first PASSED [ 44%]
+tests/test_pose_compare.py::test_summary_numbers PASSED                  [ 48%]
+tests/test_serial_reader.py::test_packet_parsing PASSED                  [ 52%]
+tests/test_serial_reader.py::test_sensor_liveness PASSED                 [ 56%]
+tests/test_serial_reader.py::test_drain_new_returns_each_sample_once_in_order PASSED [ 60%]
+tests/test_serial_reader.py::test_foot_load_and_mock_motion PASSED       [ 64%]
+tests/test_state_machine.py::test_valid_repetition_sequence_and_rest_zone PASSED [ 68%]
+tests/test_state_machine.py::test_shallow_overload_and_over_ceiling_reps_are_flagged PASSED [ 72%]
+tests/test_state_machine.py::test_completion_lock_and_resets PASSED      [ 76%]
+tests/test_vision_tracker.py::test_mediapipe_backend_does_not_load_gtk PASSED [ 80%]
+tests/test_vision_tracker.py::test_rtmpose_angle_uses_operated_leg PASSED [ 84%]
+tests/test_vision_tracker.py::test_rtmpose_missing_or_low_confidence_leg_gives_no_angle PASSED [ 88%]
+tests/test_vision_tracker.py::test_select_patient PASSED                 [ 92%]
+tests/test_vision_tracker.py::test_angle_uses_camera_pixels_when_display_is_stretched PASSED [ 96%]
+tests/test_vision_tracker.py::test_default_rtmpose_tracker_turns_tracking_off PASSED [100%]
+
+=============================== warnings summary ===============================
+<frozen importlib._bootstrap>:283
+  <frozen importlib._bootstrap>:283: DeprecationWarning: the load_module() method is deprecated and slated for removal in Python 3.12; use exec_module() instead
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 25 passed, 1 warning in 6.75s =========================

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Access Required | KneeGuard Clinical Portal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <p class="eyebrow">KNEEGUARD &middot; PRIVACY BOUNDARY</p>
+    <h1>Clinician Access Key Required</h1>
+    <p class="muted-copy">
+      This dashboard is protected with an API key in <code>config/patient_default.yaml</code>.
+      Enter the shared clinician key to view quantitative recovery telemetry and PDF reports.
+    </p>
+    <form action="/" method="GET" class="auth-form">
+      <label for="api-key-input">Dashboard API Key</label>
+      <input
+        type="password"
+        id="api-key-input"
+        name="key"
+        required
+        autocomplete="current-password"
+        placeholder="Paste secret token..."
+      >
+      <button type="submit" class="btn btn-primary">Unlock Dashboard</button>
+    </form>
+  </main>
+</body>
+</html>

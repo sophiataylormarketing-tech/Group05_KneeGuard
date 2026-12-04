@@ -1,0 +1,8 @@
+angle_offset_deg: 0.0
+fsr_full_scale: 3500
+fsr_tare: 0
+q_neutral:
+- 1.0
+- 0.0
+- 0.0
+- 0.0
